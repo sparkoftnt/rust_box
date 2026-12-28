@@ -25,6 +25,16 @@ pub fn set_world_dims(nw: usize, nh: usize) {
     WORLD_H.store(nh, Ordering::Relaxed);
 }
 
+/// World size is global state. Tests take this lock so that worlds of
+/// different sizes never run at the same time.
+#[cfg(test)]
+pub(crate) static TEST_WORLD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
+pub(crate) fn lock_test_world() -> std::sync::MutexGuard<'static, ()> {
+    TEST_WORLD_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum WorldSize {
     Tiny,
@@ -18073,6 +18083,7 @@ mod tests {
 
     #[test]
     fn generation_has_land_and_kingdoms() {
+        let _guard = lock_test_world();
         for seed in [1u32, 2, 3, 42, 1337, 98765] {
             let g = Game::new(seed);
             let land = g
@@ -18093,6 +18104,7 @@ mod tests {
 
     #[test]
     fn raising_and_lowering_works() {
+        let _guard = lock_test_world();
         let mut g = Game::new(42);
         let target = (0..world_n())
             .find(|&i| g.terrain[i] == Terrain::DeepWater)
@@ -18112,6 +18124,7 @@ mod tests {
 
     #[test]
     fn every_tool_runs() {
+        let _guard = lock_test_world();
         for (n, tool) in TOOLS.iter().enumerate() {
             let mut g = Game::new(100 + n as u32);
             let (cx, cy) = first_city(&g);
@@ -18126,6 +18139,7 @@ mod tests {
 
     #[test]
     fn meteor_burns_and_razes() {
+        let _guard = lock_test_world();
         let mut g = Game::new(42);
         let (cx, cy) = first_city(&g);
         let before = g.creatures.len();
@@ -18141,6 +18155,7 @@ mod tests {
 
     #[test]
     fn weapons_and_status_effects_work() {
+        let _guard = lock_test_world();
         assert_eq!(weapon_for(CreatureKind::Human, Role::Soldier), Weapon::Sword);
         assert_eq!(weapon_for(CreatureKind::Elf, Role::Soldier), Weapon::Bow);
         assert_eq!(weapon_for(CreatureKind::Dwarf, Role::Soldier), Weapon::Warhammer);
@@ -18274,6 +18289,7 @@ mod tests {
 
     #[test]
     fn catalog_creatures_and_items_work() {
+        let _guard = lock_test_world();
         use crate::items::items;
         assert_eq!(ALL_SPECIES.len(), 118);
         assert_eq!(items().len(), 159);
@@ -18357,6 +18373,7 @@ mod tests {
 
     #[test]
     fn traits_work() {
+        let _guard = lock_test_world();
         use crate::traits::{ALL_TRAITS, TRAIT_COUNT};
         assert_eq!(ALL_TRAITS.len(), TRAIT_COUNT);
         let mut g = Game::new(11);
@@ -18455,6 +18472,7 @@ mod tests {
 
     #[test]
     fn simulation_grows_and_stays_stable() {
+        let _guard = lock_test_world();
         for seed in [12345u32, 42, 777, 2024] {
             let mut g = Game::new(seed);
             let s0 = g.stats();
@@ -18482,6 +18500,7 @@ mod tests {
 
     #[test]
     fn deep_world_features_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(555);
         // 199 powers, all with a unique label.
         assert_eq!(TOOLS.len(), 199);
@@ -18639,6 +18658,7 @@ mod tests {
 
     #[test]
     fn clouds_cross_map_and_affect_below() {
+        let _guard = lock_test_world();
         let mut g = Game::new(321);
         let w = world_w();
         let y = (world_h() / 2) as f32 + 0.5;
@@ -18673,6 +18693,7 @@ mod tests {
 
     #[test]
     fn spawner_powers_work() {
+        let _guard = lock_test_world();
         let spawners: [(Tool, u8, CreatureKind, Option<Terrain>); 7] = [
             (Tool::IceTower, 8, CreatureKind::ColdOne, Some(Terrain::Permafrost)),
             (Tool::FlameTower, 9, CreatureKind::Demon, None),
@@ -18762,6 +18783,7 @@ mod tests {
 
     #[test]
     fn all_world_templates_and_sliders_work() {
+        let _guard = lock_test_world();
         for t in WorldTemplate::ALL {
             let mut opts = WorldOptions::default();
             opts.size = WorldSize::Tiny;
@@ -18790,6 +18812,7 @@ mod tests {
 
     #[test]
     fn expanded_world_features_work() {
+        let _guard = lock_test_world();
         // Catalog sizes.
         assert_eq!(TOOLS.len(), 199);
         assert_eq!(ALL_LAWS.len(), 50);
@@ -18890,6 +18913,7 @@ mod tests {
     }
     #[test]
     fn trait_brush_area_works() {
+        let _guard = lock_test_world();
         let mut g = Game::new(555);
         let ids: Vec<u64> = g
             .creatures
@@ -18930,6 +18954,7 @@ mod tests {
 
     #[test]
     fn new_world_features_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(555);
         // Weather cycles and changes without errors.
         assert!(matches!(g.weather, Weather::Clear));
@@ -19046,6 +19071,7 @@ mod tests {
     }
     #[test]
     fn comfort_features_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(555);
         // Rename a creature, a city and a kingdom.
         let (cid, old_name) = g
@@ -19097,6 +19123,7 @@ mod tests {
 
     #[test]
     fn trees_grow_spread_burn_and_get_chopped() {
+        let _guard = lock_test_world();
         let mut g = Game::new(777);
         assert!(g.trees.iter().any(|t| *t != 0), "world should start with trees");
         // Find open grass tiles away from buildings for a small test plot.
@@ -19753,6 +19780,7 @@ mod tests {
 
     #[test]
     fn core_civ_armies_and_rites_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(909);
         let k = g
             .kingdoms
@@ -19845,6 +19873,7 @@ mod tests {
 
     #[test]
     fn building_tiers_sites_tents_and_abandoned_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(1313);
         // Every structure tag round-trips.
         for tag in 0..=27u8 {
@@ -19949,6 +19978,7 @@ mod tests {
 
     #[test]
     fn families_subspecies_and_phenotypes_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(2027);
         // Every person and breedable animal gets a subspecies and phenotype.
         let mut checked = 0;
@@ -20041,6 +20071,7 @@ mod tests {
 
     #[test]
     fn missing_world_laws_work() {
+        let _guard = lock_test_world();
         assert_eq!(ALL_LAWS.len(), 50);
         assert!(Law::FungiGrowth.default_on());
         for law in [
@@ -20093,6 +20124,7 @@ mod tests {
 
     #[test]
     fn monolith_evolves_animal_civilization() {
+        let _guard = lock_test_world();
         use crate::species::EVOLUTIONS;
         assert_eq!(EVOLUTIONS.len(), 35);
         for (base, evo) in EVOLUTIONS {
@@ -20150,6 +20182,7 @@ mod tests {
 
     #[test]
     fn family_tree_rows_links_and_dead_archive_work() {
+        let _guard = lock_test_world();
         let mut g = Game::new(2027);
         let ci = g.cities.iter().position(|c| c.alive).expect("city");
         g.cities[ci].pop = 40;
@@ -20200,6 +20233,7 @@ mod tests {
 
     #[test]
     fn boats_stay_on_water() {
+        let _guard = lock_test_world();
         let mut g = Game::new(8080);
         g.laws.set(Law::Trading, true);
         // Find two water spots with a water route between them.

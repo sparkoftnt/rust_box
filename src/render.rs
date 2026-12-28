@@ -3600,6 +3600,7 @@ mod camera_tests {
 
     #[test]
     fn family_tree_panel_lays_out_nodes() {
+        let _guard = crate::world::lock_test_world();
         let mut g = Game::new(2027);
         let ci = g.cities.iter().position(|c| c.alive).expect("city");
         g.cities[ci].pop = 40;
@@ -3633,6 +3634,7 @@ mod camera_tests {
 
     #[test]
     fn zoom_keeps_anchor_point() {
+        let _guard = crate::world::lock_test_world();
         let base = layout(1560.0, 910.0, Camera::default());
         let ax = base.map_x + 70.5 * base.cell;
         let ay = base.map_y + 90.5 * base.cell;
@@ -3648,6 +3650,7 @@ mod camera_tests {
 
     #[test]
     fn zoom_and_pan_are_clamped() {
+        let _guard = crate::world::lock_test_world();
         let base = layout(1560.0, 910.0, Camera::default());
         let view = base.map_view;
         let base_cell = base.base_cell;
@@ -3677,6 +3680,7 @@ mod camera_tests {
 
     #[test]
     fn drag_moves_map_with_pointer() {
+        let _guard = crate::world::lock_test_world();
         let base = layout(1560.0, 910.0, Camera::default());
         let view = base.map_view;
         let base_cell = base.base_cell;

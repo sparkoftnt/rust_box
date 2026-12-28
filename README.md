@@ -57,3 +57,11 @@ cargo test --release
 - This is a fan project. It is not connected to the original WorldBox or its developer.
 - The window needs an X11 display. Set `DISPLAY` if it is not set.
 - Saves go to `$XDG_DATA_HOME/rust_box/` (default `~/.local/share/rust_box/`).
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 (GPL-3.0-only). See the [LICENSE](LICENSE) file for the full text.
+
+---
+
+Made with [Freebuff](https://freebuff.com/?ref=ref-41654063-deb0-49eb-854f-0584bd604c86&via=rewards_link).

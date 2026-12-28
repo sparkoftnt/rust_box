@@ -8,7 +8,8 @@ use crate::world::*;
 const MAGIC: &[u8; 8] = b"RBOXSAVE";
 const VERSION: u32 = 16;
 const HEADER_LEN: usize = 20;
-const MAX_SAVE_BYTES: u64 = 4_000_000;
+// An Iceberg world (576 x 576) saves to about 6 MB, so allow some headroom.
+const MAX_SAVE_BYTES: u64 = 8_000_000;
 
 /// Default save location: `$XDG_DATA_HOME/rust_box/savegame.rbx`,
 /// fallback `~/.local/share/rust_box/savegame.rbx`, then `./rust_box_save.rbx`.
@@ -763,7 +764,10 @@ fn decode_game(payload: &[u8]) -> Result<Game, String> {
     let seed = r.u32()?;
     let dw = r.u16()? as usize;
     let dh = r.u16()? as usize;
-    if !(96..=512).contains(&dw) || !(64..=512).contains(&dh) {
+    // Accept every world up to the largest preset (Iceberg, 576 x 576).
+    let max_w = WorldSize::ALL.iter().map(|s| s.dims().0).max().unwrap_or(0);
+    let max_h = WorldSize::ALL.iter().map(|s| s.dims().1).max().unwrap_or(0);
+    if !(96..=max_w).contains(&dw) || !(64..=max_h).contains(&dh) {
         return Err(String::from("bad world size in save file"));
     }
     set_world_dims(dw, dh);
@@ -2040,6 +2044,7 @@ mod tests {
 
     #[test]
     fn round_trip_continues_deterministically() {
+        let _guard = crate::world::lock_test_world();
         let mut g = Game::new(4242);
         for _ in 0..650 {
             g.tick(SIM_STEP);
@@ -2138,6 +2143,7 @@ mod tests {
 
     #[test]
     fn save_overwrites_and_bad_files_are_rejected() {
+        let _guard = crate::world::lock_test_world();
         let path = test_path("overwrite");
         let g1 = Game::new(11);
         let g2 = Game::new(22);
@@ -2162,6 +2168,47 @@ mod tests {
         let _ = fs::remove_file(&path);
 
         assert!(load_game(&path).is_err(), "missing file was accepted");
+    }
+
+    #[test]
+    fn iceberg_world_saves_and_loads() {
+        let _guard = crate::world::lock_test_world();
+        let opts = WorldOptions {
+            size: WorldSize::Iceberg,
+            ..WorldOptions::default()
+        };
+        let mut g = Game::new_with(576576, opts);
+        assert_eq!((world_w(), world_h()), (576, 576));
+        assert_eq!(g.terrain.len(), 576 * 576);
+        for _ in 0..80 {
+            g.tick(SIM_STEP);
+        }
+
+        let path = test_path("iceberg");
+        save_game(&g, &path).expect("iceberg save failed");
+        let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        assert!(size > 0, "iceberg save file is empty");
+        assert!(
+            size <= MAX_SAVE_BYTES,
+            "iceberg save is too large: {size} bytes"
+        );
+        let mut loaded = load_game(&path).expect("iceberg load failed");
+        let _ = fs::remove_file(&path);
+
+        assert_eq!((world_w(), world_h()), (576, 576));
+        assert_eq!(loaded.terrain.len(), 576 * 576);
+        assert_eq!(loaded.opts.size, WorldSize::Iceberg);
+        assert_eq!(loaded.seed, 576576);
+        assert_eq!(encode_game(&g).unwrap(), encode_game(&loaded).unwrap());
+        for _ in 0..60 {
+            g.tick(SIM_STEP);
+            loaded.tick(SIM_STEP);
+        }
+        assert_eq!(
+            encode_game(&g).unwrap(),
+            encode_game(&loaded).unwrap(),
+            "loaded iceberg world drifted from the original"
+        );
     }
 
     #[test]
